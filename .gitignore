@@ -1,0 +1,15 @@
+﻿# Build & IDE
+target/
+.idea/
+*.iml
+*.class
+*.log
+
+# Secrets & local env
+.env
+.env.*
+!.env.example
+
+# Frontend
+offpay-simulator/node_modules/
+offpay-simulator/dist/
