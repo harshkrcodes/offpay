@@ -1,0 +1,6 @@
+package com.offpay.quarantine;
+
+public enum QuarantineReason {
+    MALFORMED, TTL_EXPIRED, INVALID_SIGNATURE, DECRYPTION_FAILED, REPLAY,
+    HASH_MISMATCH, BROKEN_CHAIN, SEQUENCE_GAP
+}
