@@ -39,3 +39,12 @@ storage:
     key-prefix: quarantine
   local:
     directory: ${AUDIT_LOCAL_DIR:${java.io.tmpdir}/offpay-audit}
+
+offpay:
+  crypto:
+    server:
+      # PKCS#8 private / X.509 public RSA-2048 keys (PEM or bare Base64). Both or neither.
+      private-key-pem: ${OFFPAY_SERVER_PRIVATE_KEY_PEM:}
+      public-key-pem: ${OFFPAY_SERVER_PUBLIC_KEY_PEM:}
+      # Dev/test convenience only. Set false in production so a missing key fails startup.
+      allow-ephemeral: ${OFFPAY_ALLOW_EPHEMERAL_KEY:true}

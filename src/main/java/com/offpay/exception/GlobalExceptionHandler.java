@@ -181,6 +181,21 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
         return conflict(409, "DATA_INTEGRITY_VIOLATION", "The operation conflicts with existing data", path);
     }
 
+    // ------------------------------------------------------------------ cryptography
+
+    /**
+     * 400 for malformed keys/envelopes and failed decryption, 401 for signature failures
+     * ({@link InvalidSignatureException}). The underlying JCA cause is logged at debug only.
+     */
+    @ExceptionHandler(CryptoException.class)
+    public ResponseEntity<ApiErrorResponse> handleCrypto(CryptoException ex, HttpServletRequest request) {
+        log.warn("Cryptographic rejection {} on {}: {}", ex.getErrorCode(), request.getRequestURI(),
+                ex.getMessage());
+        log.debug("Cryptographic rejection detail", ex);
+        return ResponseEntity.status(ex.getStatus()).body(ApiErrorResponse.of(
+                ex.getStatus().value(), ex.getErrorCode(), ex.getMessage(), request.getRequestURI()));
+    }
+
     // ------------------------------------------------------------------ security
 
     @ExceptionHandler(AccessDeniedException.class)

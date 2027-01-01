@@ -70,6 +70,12 @@ public class RegisteredDevice implements Persistable<UUID> {
     @Builder.Default
     private boolean newEntity = true;
 
+    /** Replaces the device key; last_seen_nonce is intentionally preserved. */
+    public void rotateKey(String newPublicKeyPem, KeyAlgorithm newAlgorithm) {
+        this.publicKeyPem = newPublicKeyPem;
+        this.keyAlgorithm = newAlgorithm;
+    }
+
     /** Nonces must be strictly increasing per device. */
     public void advanceNonce(long nonce) {
         if (nonce <= lastSeenNonce) {
