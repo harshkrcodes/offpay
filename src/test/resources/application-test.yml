@@ -1,0 +1,14 @@
+spring:
+  datasource:
+    hikari:
+      maximum-pool-size: 30      # below Postgres max_connections (100)
+      connection-timeout: 30000
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
+  flyway:
+    enabled: true
+logging:
+  level:
+    org.hibernate.engine.jdbc.spi.SqlExceptionHelper: warn
