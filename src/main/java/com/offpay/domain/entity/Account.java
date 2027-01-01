@@ -93,6 +93,22 @@ public class Account {
         availableBalance = Money.normalize(availableBalance.subtract(amount));
     }
 
+    /** Moves funds from the available balance into the offline reserve (offlineLockedCap). */
+    public void reserveForOffline(BigDecimal amount) {
+        debit(amount);
+        offlineLockedCap = Money.normalize(offlineLockedCap.add(amount));
+    }
+
+    /** Spends from the offline reserve when an offline payment settles. */
+    public void consumeOfflineReserve(BigDecimal amount) {
+        Money.requirePositive(amount);
+        ensureActive();
+        if (offlineLockedCap.compareTo(amount) < 0) {
+            throw new IllegalStateException("Offline reserve invariant violated for account " + id);
+        }
+        offlineLockedCap = Money.normalize(offlineLockedCap.subtract(amount));
+    }
+
     @PrePersist
     void onCreate() {
         Instant now = Instant.now();

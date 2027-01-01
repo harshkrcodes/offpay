@@ -181,6 +181,16 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
         return conflict(409, "DATA_INTEGRITY_VIOLATION", "The operation conflicts with existing data", path);
     }
 
+    /** A duplicate raced a still-running settlement: tell the client to retry the same envelope. */
+    @ExceptionHandler(SettlementInProgressException.class)
+    public ResponseEntity<ApiErrorResponse> handleSettlementInProgress(SettlementInProgressException ex,
+                                                                       HttpServletRequest request) {
+        return ResponseEntity.status(ex.getStatus())
+                .header(HttpHeaders.RETRY_AFTER, "1")
+                .body(ApiErrorResponse.of(ex.getStatus().value(), ex.getErrorCode(), ex.getMessage(),
+                        request.getRequestURI()));
+    }
+
     // ------------------------------------------------------------------ cryptography
 
     /**

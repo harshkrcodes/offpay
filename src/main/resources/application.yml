@@ -48,3 +48,7 @@ offpay:
       public-key-pem: ${OFFPAY_SERVER_PUBLIC_KEY_PEM:}
       # Dev/test convenience only. Set false in production so a missing key fails startup.
       allow-ephemeral: ${OFFPAY_ALLOW_EPHEMERAL_KEY:true}
+  settlement:
+    # How long past the envelope TTL idempotency records are retained (nonce monotonicity still guards afterwards).
+    idempotency-retention: ${OFFPAY_IDEMPOTENCY_RETENTION:P7D}
+    max-allowance-ttl-minutes: ${OFFPAY_MAX_ALLOWANCE_TTL_MINUTES:10080}

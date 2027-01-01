@@ -20,4 +20,8 @@ public interface RegisteredDeviceRepository extends JpaRepository<RegisteredDevi
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select d from RegisteredDevice d where d.deviceId = :deviceId")
     Optional<RegisteredDevice> findByIdForUpdate(@Param("deviceId") UUID deviceId);
+
+    /** Scalar projection so verifying a signature never loads the device entity before it is row-locked. */
+    @Query("select d.publicKeyPem from RegisteredDevice d where d.deviceId = :deviceId and d.active = true")
+    Optional<String> findActivePublicKeyPem(@Param("deviceId") UUID deviceId);
 }

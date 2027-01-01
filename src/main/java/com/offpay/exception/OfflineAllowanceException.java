@@ -21,4 +21,14 @@ public class OfflineAllowanceException extends OffPayException {
         return new OfflineAllowanceException("ALLOWANCE_EXCEEDED",
                 "Amount exceeds the remaining offline allowance " + lockId);
     }
+
+    public static OfflineAllowanceException unavailable(UUID deviceId) {
+        return new OfflineAllowanceException("ALLOWANCE_NOT_AVAILABLE",
+                "No active, unexpired offline allowance for device " + deviceId);
+    }
+
+    public static OfflineAllowanceException insufficient(UUID deviceId) {
+        return new OfflineAllowanceException("ALLOWANCE_EXCEEDED",
+                "Amount exceeds the remaining offline allowance of device " + deviceId);
+    }
 }

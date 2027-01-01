@@ -104,9 +104,9 @@ public class DeviceKeyService {
     @Transactional(readOnly = true)
     public void verifyPaymentSignature(UUID senderDeviceId, byte[] canonicalPayload, UUID idempotencyKey,
                                        long nonce, long ttlExpiresAtEpochMs, byte[] signature) {
-        RegisteredDevice device = deviceRepository.findByDeviceIdAndActiveTrue(senderDeviceId)
+        String publicKeyPem = deviceRepository.findActivePublicKeyPem(senderDeviceId)
                 .orElseThrow(() -> new InvalidSignatureException("Unknown or inactive device"));
-        RSAPublicKey publicKey = PemUtils.parseRsaPublicKey(device.getPublicKeyPem());
+        RSAPublicKey publicKey = PemUtils.parseRsaPublicKey(publicKeyPem);
 
         byte[] signedInput = CanonicalBytes.signingInput(canonicalPayload, idempotencyKey, nonce,
                 ttlExpiresAtEpochMs);

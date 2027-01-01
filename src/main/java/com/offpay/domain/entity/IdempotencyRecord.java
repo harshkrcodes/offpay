@@ -52,7 +52,7 @@ public class IdempotencyRecord implements Persistable<UUID> {
     @Enumerated(EnumType.STRING)
     @Column(name = "status", nullable = false, length = 16)
     @Builder.Default
-    private IdempotencyStatus status = IdempotencyStatus.IN_PROGRESS;
+    private IdempotencyStatus status = IdempotencyStatus.PROCESSING;
 
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "journal_id")
@@ -79,8 +79,8 @@ public class IdempotencyRecord implements Persistable<UUID> {
     @Builder.Default
     private boolean newEntity = true;
 
-    public void markCompleted(JournalEntry journal, int responseCode, String responseBody) {
-        this.status = IdempotencyStatus.COMPLETED;
+    public void markSettled(JournalEntry journal, int responseCode, String responseBody) {
+        this.status = IdempotencyStatus.SETTLED;
         this.journal = journal;
         this.responseCode = responseCode;
         this.responseBody = responseBody;

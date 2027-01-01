@@ -8,6 +8,7 @@ import java.util.Optional;
 import java.util.UUID;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
@@ -26,4 +27,21 @@ public interface AccountRepository extends JpaRepository<Account, UUID> {
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select a from Account a where a.id in :ids order by a.id")
     List<Account> findAllByIdForUpdate(@Param("ids") Collection<UUID> ids);
+
+    /** Scalar projections: they never load (and thus never cache a stale copy of) the Account entity. */
+    @Query("select a.currency from Account a where a.id = :id")
+    Optional<String> findCurrencyById(@Param("id") UUID id);
+
+    @Query("select a.id from Account a where a.handle = :handle")
+    Optional<UUID> findIdByHandle(@Param("handle") String handle);
+
+    /** Race-free get-or-create for system accounts (all other columns use their DB defaults). */
+    @Modifying
+    @Query(nativeQuery = true, value = """
+            INSERT INTO accounts (id, handle, currency) VALUES (:id, :handle, :currency)
+            ON CONFLICT (handle) DO NOTHING
+            """)
+    int insertSystemAccountIfAbsent(@Param("id") UUID id,
+                                    @Param("handle") String handle,
+                                    @Param("currency") String currency);
 }
