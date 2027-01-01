@@ -6,9 +6,6 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 import com.offpay.device.DeviceKeyService;
-import com.offpay.domain.entity.Account;
-import com.offpay.domain.entity.RegisteredDevice;
-import com.offpay.domain.enums.KeyAlgorithm;
 import com.offpay.exception.InvalidSignatureException;
 import com.offpay.repository.AccountRepository;
 import com.offpay.repository.RegisteredDeviceRepository;
@@ -44,13 +41,8 @@ class RsaPssSignatureTest {
     @BeforeEach
     void setUp() {
         service = new DeviceKeyService(accountRepository, deviceRepository);
-        RegisteredDevice device = RegisteredDevice.builder()
-                .deviceId(deviceId)
-                .account(Account.builder().id(UUID.randomUUID()).handle("alice").currency("INR").build())
-                .publicKeyPem(CryptoTestKeys.publicPem(deviceKeys))
-                .keyAlgorithm(KeyAlgorithm.RSA_2048)
-                .build();
-        when(deviceRepository.findByDeviceIdAndActiveTrue(deviceId)).thenReturn(Optional.of(device));
+        when(deviceRepository.findActivePublicKeyPem(deviceId))
+                .thenReturn(Optional.of(CryptoTestKeys.publicPem(deviceKeys)));
     }
 
     private byte[] sign(byte[] body, UUID key, long n, long expiry) {
@@ -130,7 +122,7 @@ class RsaPssSignatureTest {
     @Test
     void unknownOrInactiveDeviceIsRejected() {
         UUID other = UUID.randomUUID();
-        when(deviceRepository.findByDeviceIdAndActiveTrue(other)).thenReturn(Optional.empty());
+        when(deviceRepository.findActivePublicKeyPem(other)).thenReturn(Optional.empty());
 
         assertThatThrownBy(() -> service.verifyPaymentSignature(other, payload, idempotencyKey, nonce, ttl,
                 new byte[256])).isInstanceOf(InvalidSignatureException.class);
