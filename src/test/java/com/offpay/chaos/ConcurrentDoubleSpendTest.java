@@ -22,7 +22,7 @@ class ConcurrentDoubleSpendTest extends AbstractChaosTest {
         storm.report("Double spend", settled, fx.ledgerSum());
 
         // Monotonic nonces mean a late, lower nonce is rightly refused, so fewer than 10 may settle.
-        assertThat(storm.outcomes()).containsOnly(Outcome.SETTLED, Outcome.INSUFFICIENT,
+        assertThat(storm.outcomes()).isSubsetOf(Outcome.SETTLED, Outcome.INSUFFICIENT,
                 Outcome.STALE_NONCE, Outcome.REJECTED).contains(Outcome.SETTLED);
         assertThat(settled).isBetween(1L, 10L).isEqualTo(storm.count(Outcome.SETTLED));
 

@@ -183,7 +183,7 @@ class OffPayFixture {
 
     long postingCount(UUID senderId) {
         return jdbc.queryForObject("""
-                select count(*) from ledger_postings p join journal_entries j on j.id = p.journal_entry_id
+                select count(*) from ledger_postings p join journal_entries j on j.journal_id = p.journal_entry_id
                 where j.sender_account_id = ? and j.tx_type = 'P2P_SETTLEMENT'""", Long.class, senderId);
     }
 

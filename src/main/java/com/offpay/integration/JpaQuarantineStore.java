@@ -10,8 +10,10 @@ import com.offpay.quarantine.QuarantineTriageService.Triage;
 import com.offpay.repository.QuarantinedTransactionRepository;
 import java.time.Instant;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -20,6 +22,7 @@ import org.springframework.transaction.annotation.Transactional;
 public class JpaQuarantineStore implements QuarantineStore {
 
     private final QuarantinedTransactionRepository repository;
+    private final Map<UUID, UUID> caseToEntityId = new ConcurrentHashMap<>();
 
     public JpaQuarantineStore(QuarantinedTransactionRepository repository) {
         this.repository = repository;
@@ -28,7 +31,8 @@ public class JpaQuarantineStore implements QuarantineStore {
     @Override
     @Transactional
     public void save(QuarantineCase c) {
-        QuarantinedTransaction existing = c.id() != null ? repository.findById(c.id()).orElse(null) : null;
+        UUID entityId = c.id() != null ? caseToEntityId.getOrDefault(c.id(), c.id()) : null;
+        QuarantinedTransaction existing = entityId != null ? repository.findById(entityId).orElse(null) : null;
         if (existing != null) {
             existing.setS3ArchiveKey(c.s3ArchiveKey());
             if (c.triage() != null) {
@@ -54,13 +58,17 @@ public class JpaQuarantineStore implements QuarantineStore {
                 .aiRationale(c.triage() != null ? c.triage().aiRationale() : null)
                 .resolutionStatus(toResolutionStatus(c.status()))
                 .build();
-        repository.save(entity);
+        QuarantinedTransaction saved = repository.save(entity);
+        if (c.id() != null) {
+            caseToEntityId.put(c.id(), saved.getQuarantineId());
+        }
     }
 
     @Override
     @Transactional(readOnly = true)
     public Optional<QuarantineCase> findById(UUID id) {
-        return repository.findById(id).map(this::toCase);
+        UUID entityId = caseToEntityId.getOrDefault(id, id);
+        return repository.findById(entityId).map(this::toCase);
     }
 
     @Override
@@ -72,7 +80,8 @@ public class JpaQuarantineStore implements QuarantineStore {
     @Override
     @Transactional
     public boolean resolve(UUID id, QuarantineCase.Status resolution, String note) {
-        QuarantinedTransaction e = repository.findById(id).orElse(null);
+        UUID entityId = caseToEntityId.getOrDefault(id, id);
+        QuarantinedTransaction e = repository.findById(entityId).orElse(null);
         if (e == null || e.getResolutionStatus() != ResolutionStatus.PENDING_REVIEW) {
             return false;
         }
