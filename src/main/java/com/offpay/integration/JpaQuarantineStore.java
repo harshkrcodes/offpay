@@ -44,7 +44,7 @@ public class JpaQuarantineStore implements QuarantineStore {
         QuarantinedTransaction entity = QuarantinedTransaction.builder()
                 .idempotencyKey(toUuid(c.idempotencyKey()))
                 .senderDeviceId(toUuid(c.senderDeviceId()))
-                .reasonCode(QuarantineReasonCode.valueOf(c.reason().name()))
+                .reasonCode(toReasonCode(c.reason()))
                 .reasonDetail(c.detail())
                 .rawEnvelopeJson(c.rawJson())
                 .s3ArchiveKey(c.s3ArchiveKey())
@@ -95,7 +95,7 @@ public class JpaQuarantineStore implements QuarantineStore {
                 e.getQuarantineId(),
                 e.getSenderDeviceId() != null ? e.getSenderDeviceId().toString() : null,
                 e.getIdempotencyKey() != null ? e.getIdempotencyKey().toString() : null,
-                QuarantineReason.valueOf(e.getReasonCode().name()),
+                toReason(e.getReasonCode()),
                 e.getReasonDetail(),
                 e.getRawEnvelopeJson(),
                 e.getS3ArchiveKey(),
@@ -110,6 +110,28 @@ public class JpaQuarantineStore implements QuarantineStore {
         if (value == null) return null;
         if (value instanceof UUID u) return u;
         return UUID.fromString(String.valueOf(value));
+    }
+
+    private QuarantineReasonCode toReasonCode(QuarantineReason reason) {
+        return switch (reason) {
+            case INVALID_SIGNATURE -> QuarantineReasonCode.INVALID_SIGNATURE;
+            case REPLAY -> QuarantineReasonCode.NONCE_REPLAY;
+            case SEQUENCE_GAP -> QuarantineReasonCode.NONCE_GAP;
+            case HASH_MISMATCH, BROKEN_CHAIN -> QuarantineReasonCode.PAYLOAD_HASH_MISMATCH;
+            case TTL_EXPIRED -> QuarantineReasonCode.ALLOWANCE_EXPIRED;
+            case MALFORMED, DECRYPTION_FAILED -> QuarantineReasonCode.MALFORMED_ENVELOPE;
+        };
+    }
+
+    private QuarantineReason toReason(QuarantineReasonCode code) {
+        return switch (code) {
+            case INVALID_SIGNATURE -> QuarantineReason.INVALID_SIGNATURE;
+            case NONCE_REPLAY -> QuarantineReason.REPLAY;
+            case NONCE_GAP -> QuarantineReason.SEQUENCE_GAP;
+            case PAYLOAD_HASH_MISMATCH -> QuarantineReason.HASH_MISMATCH;
+            case ALLOWANCE_EXPIRED -> QuarantineReason.TTL_EXPIRED;
+            default -> QuarantineReason.MALFORMED;
+        };
     }
 
     private ResolutionStatus toResolutionStatus(QuarantineCase.Status status) {

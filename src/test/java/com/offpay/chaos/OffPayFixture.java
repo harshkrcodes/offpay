@@ -169,17 +169,22 @@ class OffPayFixture {
     }
 
     long journalCount(UUID senderId) {
-        return jdbc.queryForObject("select count(*) from journal_entries where sender_account_id = ?", Long.class, senderId);
+        return jdbc.queryForObject(
+                "select count(*) from journal_entries where sender_account_id = ? and tx_type = 'P2P_SETTLEMENT'",
+                Long.class, senderId);
     }
 
     long quarantineCount(UUID senderId) {
-        return jdbc.queryForObject("select count(*) from quarantined_transactions where sender_device_id = ?", Long.class, senderId);
+        return jdbc.queryForObject("""
+                select count(*) from quarantined_transactions q
+                join registered_devices d on d.device_id = q.sender_device_id
+                where d.account_id = ?""", Long.class, senderId);
     }
 
     long postingCount(UUID senderId) {
         return jdbc.queryForObject("""
                 select count(*) from ledger_postings p join journal_entries j on j.id = p.journal_entry_id
-                where j.sender_account_id = ?""", Long.class, senderId);
+                where j.sender_account_id = ? and j.tx_type = 'P2P_SETTLEMENT'""", Long.class, senderId);
     }
 
     BigDecimal ledgerSum() {
