@@ -23,12 +23,16 @@ import com.offpay.quarantine.QuarantineService;
 import com.offpay.quarantine.QuarantineTriageService.Classification;
 import com.offpay.relay.RelayPacketRequest;
 import com.offpay.relay.RelayService;
+import java.nio.charset.StandardCharsets;
 import java.util.List;
+import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 
-class Phase4Test {
+class BatchSyncAndRelayTest {
+
+    private static final UUID DEVICE_ID = UUID.fromString("00000000-0000-0000-0000-000000000001");
 
     private final SettlementGateway settlement = mock(SettlementGateway.class);
     private final QuarantineStore store = mock(QuarantineStore.class);
@@ -101,7 +105,8 @@ class Phase4Test {
     }
 
     private static EncryptedPaymentEnvelope envelope(long nonce, long ttlOffsetMs) {
-        return new EncryptedPaymentEnvelope("1", "device-a", "key-" + nonce, nonce,
+        UUID key = UUID.nameUUIDFromBytes(("key-" + nonce).getBytes(StandardCharsets.UTF_8));
+        return new EncryptedPaymentEnvelope(1, DEVICE_ID, key, nonce,
                 System.currentTimeMillis() + ttlOffsetMs, "a2V5", "aXY=", "Y3Q=", "c2ln");
     }
 }

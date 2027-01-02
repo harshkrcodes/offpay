@@ -1,18 +1,21 @@
 package com.offpay.integration;
 
-import com.offpay.domain.QuarantinedTransaction;
+import com.offpay.domain.entity.QuarantinedTransaction;
+import com.offpay.domain.enums.QuarantineReasonCode;
+import com.offpay.domain.enums.ResolutionStatus;
 import com.offpay.quarantine.QuarantineCase;
 import com.offpay.quarantine.QuarantineReason;
 import com.offpay.quarantine.QuarantineTriageService.Classification;
 import com.offpay.quarantine.QuarantineTriageService.Triage;
 import com.offpay.repository.QuarantinedTransactionRepository;
+import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
-/** ADAPTER: maps QuarantineCase to your QuarantinedTransaction entity (UUID id assumed). */
+/** ADAPTER: maps QuarantineCase to QuarantinedTransaction entity. */
 @Component
 public class JpaQuarantineStore implements QuarantineStore {
 
@@ -25,22 +28,33 @@ public class JpaQuarantineStore implements QuarantineStore {
     @Override
     @Transactional
     public void save(QuarantineCase c) {
-        QuarantinedTransaction e = repository.findById(c.id()).orElseGet(QuarantinedTransaction::new);
-        e.setId(c.id());
-        e.setSenderDeviceId(c.senderDeviceId());
-        e.setIdempotencyKey(c.idempotencyKey());
-        e.setReason(c.reason().name());
-        e.setDetail(c.detail());
-        e.setRawPayload(c.rawJson());
-        e.setS3ArchiveKey(c.s3ArchiveKey());
-        e.setRiskScore(c.triage().riskScore());
-        e.setAiClassification(c.triage().aiClassification().name());
-        e.setAiRecommendedAction(c.triage().aiRecommendedAction());
-        e.setAiRationale(c.triage().aiRationale());
-        e.setStatus(c.status().name());
-        e.setResolutionNote(c.resolutionNote());
-        e.setCreatedAt(c.createdAt());
-        repository.save(e);
+        QuarantinedTransaction existing = c.id() != null ? repository.findById(c.id()).orElse(null) : null;
+        if (existing != null) {
+            existing.setS3ArchiveKey(c.s3ArchiveKey());
+            if (c.triage() != null) {
+                existing.setAiRiskScore(c.triage().riskScore());
+                existing.setAiClassification(c.triage().aiClassification().name());
+                existing.setAiRecommendedAction(c.triage().aiRecommendedAction());
+                existing.setAiRationale(c.triage().aiRationale());
+            }
+            repository.save(existing);
+            return;
+        }
+
+        QuarantinedTransaction entity = QuarantinedTransaction.builder()
+                .idempotencyKey(toUuid(c.idempotencyKey()))
+                .senderDeviceId(toUuid(c.senderDeviceId()))
+                .reasonCode(QuarantineReasonCode.valueOf(c.reason().name()))
+                .reasonDetail(c.detail())
+                .rawEnvelopeJson(c.rawJson())
+                .s3ArchiveKey(c.s3ArchiveKey())
+                .aiRiskScore(c.triage() != null ? c.triage().riskScore() : null)
+                .aiClassification(c.triage() != null ? c.triage().aiClassification().name() : null)
+                .aiRecommendedAction(c.triage() != null ? c.triage().aiRecommendedAction() : null)
+                .aiRationale(c.triage() != null ? c.triage().aiRationale() : null)
+                .resolutionStatus(toResolutionStatus(c.status()))
+                .build();
+        repository.save(entity);
     }
 
     @Override
@@ -55,25 +69,60 @@ public class JpaQuarantineStore implements QuarantineStore {
         return repository.findAll().stream().map(this::toCase).toList();
     }
 
-    // Needs @Version on the entity so two concurrent resolutions cannot both win.
     @Override
     @Transactional
     public boolean resolve(UUID id, QuarantineCase.Status resolution, String note) {
         QuarantinedTransaction e = repository.findById(id).orElse(null);
-        if (e == null || !QuarantineCase.Status.PENDING.name().equals(e.getStatus())) {
+        if (e == null || e.getResolutionStatus() != ResolutionStatus.PENDING_REVIEW) {
             return false;
         }
-        e.setStatus(resolution.name());
-        e.setResolutionNote(note);
+        e.resolve(toResolutionStatus(resolution), Instant.now());
+        if (note != null && !note.isBlank()) {
+            e.setAiRationale(note);
+        }
+        repository.save(e);
         return true;
     }
 
     private QuarantineCase toCase(QuarantinedTransaction e) {
-        return new QuarantineCase(e.getId(), e.getSenderDeviceId(), e.getIdempotencyKey(),
-                QuarantineReason.valueOf(e.getReason()), e.getDetail(), e.getRawPayload(),
+        Triage triage = new Triage(
+                e.getAiRiskScore() != null ? e.getAiRiskScore() : 0,
+                e.getAiClassification() != null ? Classification.valueOf(e.getAiClassification()) : Classification.values()[0],
+                e.getAiRecommendedAction(),
+                e.getAiRationale()
+        );
+        return new QuarantineCase(
+                e.getQuarantineId(),
+                e.getSenderDeviceId() != null ? e.getSenderDeviceId().toString() : null,
+                e.getIdempotencyKey() != null ? e.getIdempotencyKey().toString() : null,
+                QuarantineReason.valueOf(e.getReasonCode().name()),
+                e.getReasonDetail(),
+                e.getRawEnvelopeJson(),
                 e.getS3ArchiveKey(),
-                new Triage(e.getRiskScore(), Classification.valueOf(e.getAiClassification()),
-                        e.getAiRecommendedAction(), e.getAiRationale()),
-                QuarantineCase.Status.valueOf(e.getStatus()), e.getResolutionNote(), e.getCreatedAt());
+                triage,
+                toCaseStatus(e.getResolutionStatus()),
+                e.getAiRationale(),
+                e.getCreatedAt()
+        );
+    }
+
+    private UUID toUuid(Object value) {
+        if (value == null) return null;
+        if (value instanceof UUID u) return u;
+        return UUID.fromString(String.valueOf(value));
+    }
+
+    private ResolutionStatus toResolutionStatus(QuarantineCase.Status status) {
+        if (status == null || status == QuarantineCase.Status.PENDING) {
+            return ResolutionStatus.PENDING_REVIEW;
+        }
+        return ResolutionStatus.valueOf(status.name());
+    }
+
+    private QuarantineCase.Status toCaseStatus(ResolutionStatus status) {
+        if (status == null || status == ResolutionStatus.PENDING_REVIEW) {
+            return QuarantineCase.Status.PENDING;
+        }
+        return QuarantineCase.Status.valueOf(status.name());
     }
 }

@@ -3,7 +3,7 @@ package com.offpay.chaos;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mockingDetails;
 
-import com.offpay.service.AuditArchiveService;   // ALIGN
+import com.offpay.audit.AuditArchiveService;
 import java.util.List;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
